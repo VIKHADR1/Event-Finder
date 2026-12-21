@@ -40,7 +40,17 @@ npm run test:browser
 
 The database and browser suites create and remove dedicated test databases on the local Compose server. The first sends 1,000 competing RSVP calls through the application’s transaction function and checks admission, promotion, retries, reversals, immutability and pagination. The browser suite runs the production build on port 3182 with Chrome installed locally. Set `CHROME_CHANNEL=msedge` to use Edge.
 
-## Deployment
+## Private hosted demo
+
+Use a dedicated Neon project with a pooled `DATABASE_URL` and direct `DIRECT_URL`. On Render, set `DEMO_MODE=true`, `UNIVERSITY_DOMAIN=campus.edu`, `COVER_STORAGE=postgres`, and separate random values for `AUTH_SECRET` and `DEMO_ACCESS_PASSWORD`. Use Node 22.18+ and set `NEXT_PUBLIC_CAMPUS_TIMEZONE` before building.
+
+- Build with `npm ci --include=dev && npm run build && npm run db:migrate && npm run db:seed`.
+- Start with `AUTH_URL="$RENDER_EXTERNAL_URL" npm start -- -H 0.0.0.0 -p "$PORT"`. Use `/healthz` for the HTTP health check.
+- The browser first asks for username `campuspulse` and the private deployment password. Then choose a role on `/login`. Anybody who passes the first prompt can use the demo admin account. Keep real student data out of this deployment.
+
+The password protects pages, APIs and media. Only the health check is open. A Render demo without a password remains locked. PostgreSQL stores converted WebP images across restarts when no S3 bucket is configured.
+
+## Production deployment
 
 1. Use a separate, empty PostgreSQL database with `pg_trgm` available. Set `DEMO_MODE=false` and never seed that database. Use `.env.example` as the configuration reference. Set `AUTH_URL` to the public HTTPS origin, `AUTH_SECRET` to a new high-entropy secret, `UNIVERSITY_DOMAIN` to the exact email domain and `NEXT_PUBLIC_CAMPUS_TIMEZONE` to the campus IANA zone before building. Store timestamps in UTC.
 2. Set `DATABASE_URL` to a pooled connection and `DIRECT_URL` to a direct migration connection. Use PgBouncer transaction mode with prepared statements disabled in the app. Size `POOL_SIZE` per process so the total fits the pool budget. Run `npm ci`, `npm run db:migrate`, `npm run build` and `npm start`. Use a Node runtime with native Argon2 and Sharp support. Run migrations once per release. Generate schema changes with `npm run db:generate` and keep custom SQL for the GIN indexes, seat counter and ledger triggers.
