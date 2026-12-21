@@ -15,6 +15,13 @@
       "when": 1797800525097,
       "tag": "0001_checkin_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797855477187,
+      "tag": "0002_hosted_covers",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,7 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
   })
   url.pathname = "/" + name
   const origin = "http://localhost:3182"
+  const httpCredentials = { username: "campuspulse", password: randomUUID() }
   const mediaDirectory = await mkdtemp(join(tmpdir(), "campuspulse-media-"))
   t.after(() => rm(mediaDirectory, { recursive: true, force: true }))
   const env: NodeJS.ProcessEnv = {
@@ -35,6 +36,8 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
     AUTH_URL: origin,
     UNIVERSITY_DOMAIN: "campus.edu",
     DEMO_MODE: "true",
+    DEMO_ACCESS_PASSWORD: httpCredentials.password,
+    COVER_STORAGE: "postgres",
     S3_BUCKET: "",
     OIDC_ISSUER: "",
   }
@@ -54,15 +57,23 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
     for (let attempt = 0; attempt < 50; attempt++) {
       if (server.exitCode !== null) throw new Error("Test server exited")
       if (
-        await fetch(origin + "/login")
+        await fetch(origin + "/healthz")
           .then((res) => res.ok)
           .catch(() => false)
       )
         break
       await delay(300)
     }
+    for (const path of ["/", "/login", "/api/auth/session", "/api/actions", "/photos/club.jpg"]) {
+      const result = await fetch(origin + path)
+      assert.equal(result.status, 401, path)
+    }
+    const wrong = await fetch(origin, {
+      headers: { Authorization: "Basic " + Buffer.from("campuspulse:incorrect").toString("base64") },
+    })
+    assert.equal(wrong.status, 401)
     const login = async (account: string) => {
-      const page = await browser.newPage()
+      const page = await browser.newPage({ httpCredentials })
       page.setDefaultTimeout(12000)
       await page.goto(origin + "/login")
       await page
@@ -128,7 +139,10 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
     const newEvent = user1.url()
     const photo = await user1.locator(".hero img").getAttribute("src")
     assert(photo?.startsWith("/api/media/"))
-    assert.equal((await user1.request.get(origin + photo)).headers()["content-type"], "image/webp")
+    assert.equal((await fetch(origin + photo)).status, 401)
+    const uploaded = await user1.request.get(origin + photo)
+    assert.equal(uploaded.headers()["content-type"], "image/webp")
+    assert.equal((await uploaded.body()).toString("ascii", 8, 12), "WEBP")
     await staff.goto(newEvent)
     await staff.getByRole("button", { name: "Approve", exact: true }).click()
     await staff.getByText("Event information").waitFor()

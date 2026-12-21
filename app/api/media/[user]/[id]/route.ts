@@ -37,7 +37,7 @@ export async function GET(_req: Request, ctx: Context) {
     const { user, id } = paramsSchema.parse(await ctx.params)
     const image = await readCover(user, id)
     return new Response(new Uint8Array(image), {
-      headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=86400" },
+      headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=86400" },
     })
   } catch {
     return new Response(null, { status: 404 })

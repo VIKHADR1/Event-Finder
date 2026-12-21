@@ -4,5 +4,5 @@ import nextTypes from "eslint-config-next/typescript"
 export default defineConfig([
   ...nextVitals,
   ...nextTypes,
-  globalIgnores([".next/**", ".verify/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", ".verify/**", ".github/modernize/.runtime/**", "next-env.d.ts"]),
 ])

@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   primaryKey,
   check,
+  customType,
 } from "drizzle-orm/pg-core"
 
 export const role = pgEnum("role", ["STUDENT", "ORGANIZER", "FACULTY_ADMIN"])
@@ -31,6 +32,15 @@ export const users = pgTable("users", {
   role: role("role").default("STUDENT").notNull(),
   passwordHash: text("password_hash"),
   avatar: text("avatar"),
+  createdAt: created(),
+})
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" })
+export const covers = pgTable("event_covers", {
+  id: id(),
+  ownerId: uuid("owner_id")
+    .notNull()
+    .references(() => users.id),
+  webp: bytea("webp").notNull(),
   createdAt: created(),
 })
 export const events = pgTable(

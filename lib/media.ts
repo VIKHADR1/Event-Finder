@@ -6,8 +6,12 @@ import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } fro
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 import { maxBytes, mediaSchema } from "./validation"
 import { Problem } from "./domain"
+import { and, eq } from "drizzle-orm"
+import { db } from "@/db"
+import { covers } from "@/db/schema"
 
 const Bucket = process.env.S3_BUCKET
+const databaseStorage = process.env.COVER_STORAGE === "postgres"
 const store = Bucket
   ? new S3Client({
       region: process.env.S3_REGION || "auto",
@@ -66,6 +70,8 @@ export async function finalize(user: string, id: string, type: string, size: num
       }),
     )
     await store.send(new DeleteObjectCommand({ Bucket, Key: staging(user, id) }))
+  } else if (databaseStorage) {
+    await db.insert(covers).values({ id, ownerId: user, webp: image })
   } else {
     await mkdir(root, { recursive: true })
     await writeFile(join(root, name), image, { flag: "wx" })
@@ -76,6 +82,14 @@ export async function readCover(user: string, id: string) {
   if (store) {
     const result = await store.send(new GetObjectCommand({ Bucket, Key: "covers/" + name }))
     return result.Body!.transformToByteArray()
+  }
+  if (databaseStorage) {
+    const [cover] = await db
+      .select({ webp: covers.webp })
+      .from(covers)
+      .where(and(eq(covers.id, id), eq(covers.ownerId, user)))
+    if (!cover) throw new Problem("Cover not found.", 404)
+    return cover.webp
   }
   return readFile(join(root, name))
 }
