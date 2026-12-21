@@ -1,0 +1,19 @@
+name: campuspulse
+services:
+  postgres:
+    image: postgres:18-alpine
+    ports:
+      - "127.0.0.1:54832:5432"
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: campus_local
+      POSTGRES_DB: campuspulse
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus -d campuspulse"]
+      interval: 2s
+      retries: 20
+volumes:
+  data: {}
+

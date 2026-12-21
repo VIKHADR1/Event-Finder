@@ -1,0 +1,27 @@
+# CampusPulse demo photography
+
+Source files from [Unsplash](https://unsplash.com/license). The demo names, events and affiliations are fictitious.
+
+- [workshop](https://images.unsplash.com/photo-1555066931-4365d14bab8c)
+- [orientation](https://images.unsplash.com/photo-1529156069898-49953e39b3ac)
+- [career](https://images.unsplash.com/photo-1523580494863-6f3031224c94)
+- [debate](https://images.unsplash.com/photo-1497250681960-ef046c08a56e)
+- [photography](https://images.unsplash.com/photo-1516035069371-29a1b244cc32)
+- [resume](https://images.unsplash.com/photo-1450101499163-c8848c66ca85)
+- [hackathon](https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3)
+- [culture](https://images.unsplash.com/photo-1492684223066-81342ee5ff30)
+- [club](https://images.unsplash.com/photo-1543269865-cbf427effbad)
+- [stars](https://images.unsplash.com/photo-1511798616182-aab3698ac53e)
+- [campus](https://images.unsplash.com/photo-1541339907198-e08756dedf3f)
+- [studio](https://images.unsplash.com/photo-1522071820081-009f0129c71c)
+- [Avatar 0](https://images.unsplash.com/photo-1494790108377-be9c29b29330)
+- [Avatar 1](https://images.unsplash.com/photo-1500648767791-00dcc994a43e)
+- [Avatar 2](https://images.unsplash.com/photo-1534528741775-53994a69daeb)
+- [Avatar 3](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d)
+- [Avatar 4](https://images.unsplash.com/photo-1531123897727-8f129e1688ce)
+- [Avatar 5](https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d)
+- [Avatar 6](https://images.unsplash.com/photo-1524504388940-b1c1722653e1)
+- [Avatar 7](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d)
+- [Avatar 8](https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91)
+- [Avatar 9](https://images.unsplash.com/photo-1506794778202-cad84cf45f1d)
+- [Avatar 10](https://images.unsplash.com/photo-1535713875002-d1d0cf377fde)
