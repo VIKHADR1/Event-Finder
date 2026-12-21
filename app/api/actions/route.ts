@@ -8,6 +8,7 @@ import { attendance, attachTags, config, Problem, requireAdmin, rsvp } from "@/l
 import { checkOrigin, failure } from "@/lib/http"
 import { prepare, readCover } from "@/lib/media"
 import { clientIp, rateLimit, domain } from "@/lib/limits"
+import { isDemoEmail } from "@/lib/demo"
 
 export async function POST(req: Request) {
   try {
@@ -20,8 +21,10 @@ export async function POST(req: Request) {
     const input = actionSchema.parse(await req.json())
     if (input.action === "signup") {
       if (process.env.DEMO_MODE !== "true") throw new Problem("Use your university account.", 403)
-      await rateLimit("signup", clientIp(req.headers), 8, 300)
+      const ip = clientIp(req.headers)
+      await rateLimit("signup", ip, ip === "unknown" ? 120 : 8, 300)
       const { password, ...student } = input.user
+      if (isDemoEmail(student.email)) throw new Problem("Email already in use.", 409)
       if (!studentDomain(student.email, domain)) throw new Problem("Use your @" + domain + " email.")
       const result = await db
         .insert(users)

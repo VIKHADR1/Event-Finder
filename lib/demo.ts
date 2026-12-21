@@ -46,3 +46,4 @@ export const demoUsers = [
   },
 ] as const
 export const demoPassword = "CampusPulse!26"
+export const isDemoEmail = (email: string) => demoUsers.some((account) => account.email === email)

@@ -1,71 +1,170 @@
 # CampusPulse
 
-CampusPulse is a campus activity feed and attendance tracker built with [Next.js 16](https://nextjs.org/docs/app/getting-started/installation), React 19, Tailwind CSS 4, TypeScript, [Drizzle](https://orm.drizzle.team/docs/get-started-postgresql), PostgreSQL, Zod and [Auth.js](https://authjs.dev/getting-started/providers/credentials).
+CampusPulse helps a university community discover campus events, manage registrations and waitlists, check in attendees, and track participation. Students can browse and save events; organizers manage their event rosters; faculty administrators review submissions and moderate activity.
 
-See the [project guide](docs/PROJECT_GUIDE.md) for the application architecture, project structure, database design, workflows, security controls, and deployment details.
+The app is built with Next.js 16, React 19, TypeScript, Tailwind CSS 4, Auth.js, Drizzle ORM, and PostgreSQL. It is deployed as a Node.js web service on Render with PostgreSQL hosted by Neon.
 
-## Local demo
+For architecture, data integrity, and implementation details, see the [project guide](docs/PROJECT_GUIDE.md). See [PHOTOS.md](PHOTOS.md) for image attribution.
 
-Install Node.js 22.18+ and start Docker with Compose. From this directory run
+## Live deployment
+
+The production web app runs on Render and uses a Neon PostgreSQL database. The Render service needs a public HTTPS URL and the Neon connection strings configured as environment variables.
+
+### Deploy or connect the Render service
+
+1. Create a Render **Web Service** from this repository. Select the Node runtime and use Node.js **22.18 or newer**.
+2. Set the build command to:
+
+   ```sh
+   npm ci && npm run build
+   ```
+
+3. Set the start command to:
+
+   ```sh
+   npm start
+   ```
+
+4. Set the health check path to `/healthz`.
+5. Add the environment variables below in Render before the first build. Use the actual public Render URL and university email domain for your deployment. `NEXT_PUBLIC_CAMPUS_TIMEZONE` is embedded during the build, so changing it requires a redeploy.
+6. Apply database migrations to Neon before serving the app (see [Database migrations](#database-migrations)).
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon **pooled** connection string for application traffic |
+| `DIRECT_URL` | Neon **direct/unpooled** connection string for migrations |
+| `AUTH_URL` | The canonical public HTTPS origin, e.g. `https://your-service.onrender.com` |
+| `AUTH_SECRET` | A new, private, high-entropy secret |
+| `UNIVERSITY_DOMAIN` | The exact email domain allowed to sign in |
+| `NEXT_PUBLIC_CAMPUS_TIMEZONE` | Campus IANA timezone, e.g. `Asia/Bangkok` |
+| `DEMO_MODE` | `false` for a production deployment; see demo mode below |
+| `POOL_SIZE` | Maximum database connections per app instance; keep within Neon limits |
+| `COVER_STORAGE` | Set to `postgres` to store uploaded covers in Neon instead of Render's ephemeral disk |
+
+Use the connection strings provided by Neon, including their TLS options. `DIRECT_URL` is optional for local development; migrations use it when set and otherwise fall back to `DATABASE_URL`. Keep all credentials in Render's environment settings or another secret manager—never commit them to the repository.
+
+### Authentication and account provisioning
+
+Production self-sign-up is disabled. To let university members sign in, configure OIDC by setting `OIDC_ISSUER`, `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET` in Render. Register this callback URL with the identity provider:
+
+```text
+https://your-service.onrender.com/api/auth/callback/university
+```
+
+Only verified email addresses at `UNIVERSITY_DOMAIN` are accepted. New OIDC users are created as students. Provision organizer or faculty administrator accounts using `db:provision`; configure OIDC or supply `PROVISION_PASSWORD` securely for the command.
+
+```sh
+npm run db:provision -- staff@university.edu "Morgan Lee" Engineering FACULTY_ADMIN
+npm run db:provision -- lead@university.edu "Kai Ray" "Student Union" ORGANIZER
+```
+
+Do not use the demo seed or demo accounts in the production database.
+
+### Private demo mode
+
+For a shareable demo rather than a production service, set `DEMO_MODE=true` and set a unique `DEMO_ACCESS_PASSWORD` in Render. The browser will ask for HTTP Basic Authentication before showing the app; the login page then provides the demo role choices. A Render deployment in demo mode without `DEMO_ACCESS_PASSWORD` is intentionally locked. The password also protects app routes and media; `/healthz` remains available for Render health checks.
+
+Use a separate Neon database for a demo. Demo mode enables demo-only sign-up, and seeded demo data is fictional. Do not put real student records in a demo deployment.
+
+### Database migrations
+
+Run migrations once for a deployment before the app needs the schema. They use `DIRECT_URL` when present:
+
+```sh
+npm run db:migrate
+```
+
+Run this command from an environment where the Render/Neon variables are available and verify it targets the intended Neon database. Render's pre-deploy command can be used where available; otherwise run the migration manually as a one-off command. Do not run `db:seed` against a production database.
+
+The migrations create the PostgreSQL schema, integrity triggers, and the `pg_trgm` extension used for search. The Neon database role must be allowed to create that extension; Neon supports `pg_trgm`.
+
+## Run locally
+
+### Requirements
+
+- Node.js 22.18 or newer
+- Docker Desktop with Docker Compose
+
+Start a complete local demo from the repository root:
 
 ```sh
 npm ci
 npm run demo
 ```
 
-On a fresh checkout this creates a local `.env` with a random Auth.js secret, starts PostgreSQL 18 on loopback port 54832, applies the migrations, seeds the database and starts [CampusPulse](http://localhost:3000). Open [Demo Accounts](http://localhost:3000/login) to sign in with one click. All five accounts use **`CampusPulse!26`**.
+The demo command creates a local `.env` if needed, starts PostgreSQL in Docker on `127.0.0.1:54832`, runs migrations, seeds fictional sample data, and starts the Next.js development server at [http://localhost:3000](http://localhost:3000). Use the demo account shortcuts on the login page.
 
-| Account | What to try |
-| --- | --- |
-| `student1@campus.edu` | 0/3 verified, first on the debate waitlist |
-| `student2@campus.edu` | 2/3 verified, 20 participation points, registered for the AI workshop |
-| `student3@campus.edu` | 4/3 verified, 25 participation and 30 organizer points |
-| `organizer@campus.edu` | Open the workshop roster in the console and check in student2 |
-| `admin@campus.edu` | Review two submissions, moderate comments, change the minimum and manage every roster |
+For later sessions, start the database and app separately:
 
-To try promotion, cancel student3’s debate RSVP and reload student1’s dashboard. For check-in, use the code under the student’s event registration or search the roster by name, email or student ID. Undoing a check-in appends a negative ledger entry. All verified events count once, with one point category per event. Walk-ins can select **I'm going** on site to get a check-in code.
+```sh
+docker compose start --wait
+npm run dev
+```
 
-Use `npm run dev` for subsequent sessions. Rerunning `npm run db:seed` refreshes relative dates and fills missing demo rows without resetting existing decisions or registrations. The seed includes non-login attendees to populate real rosters. Stop PostgreSQL with `docker compose stop`. Local uploads live in `.uploads`. See [photo sources](PHOTOS.md).
+Stop the local database with:
 
-## Verification
+```sh
+docker compose stop
+```
+
+Local cover uploads are stored in `.uploads` by default. Local environment settings are documented in [.env.example](.env.example); keep actual `.env` files private.
+
+## Main capabilities
+
+- Search and filter approved campus events by date, tag, faculty, points, and availability.
+- Submit events for review and save events to a personal list.
+- Register for events, join capacity-based waitlists, and promote the next attendee when a seat opens.
+- Manage event rosters, check attendees in, and export authorized rosters as CSV.
+- Track verified attendance and points through an append-only ledger.
+- Comment on events and report comments for administrator moderation.
+- Store processed cover images in PostgreSQL, local storage, or S3-compatible storage.
+
+## Validation
+
+Run focused code checks:
 
 ```sh
 npm run typecheck
 npm run lint
 npm test
-npm run test:db
 npm run build
+```
+
+The database integration and browser suites need the local Compose PostgreSQL service:
+
+```sh
+npm run test:db
 npm run test:browser
 ```
 
-The database and browser suites create and remove dedicated test databases on the local Compose server. The first sends 1,000 competing RSVP calls through the application’s transaction function and checks admission, promotion, retries, reversals, immutability and pagination. The browser suite runs the production build on port 3182 with Chrome installed locally. Set `CHROME_CHANNEL=msedge` to use Edge.
+The database suite tests concurrent RSVPs, capacity, waitlist promotion, check-in, ledger integrity, and feed pagination. The browser suite runs a production build on port `3182` and expects Chrome to be installed; set `CHROME_CHANNEL=msedge` to use Microsoft Edge.
 
-## Private hosted demo
+## Useful commands
 
-Use a dedicated Neon project with a pooled `DATABASE_URL` and direct `DIRECT_URL`. On Render, set `DEMO_MODE=true`, `UNIVERSITY_DOMAIN=campus.edu`, `COVER_STORAGE=postgres`, and separate random values for `AUTH_SECRET` and `DEMO_ACCESS_PASSWORD`. Use Node 22.18+ and set `NEXT_PUBLIC_CAMPUS_TIMEZONE` before building.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local development server |
+| `npm run build` | Create the production build |
+| `npm start` | Start the production server |
+| `npm run db:generate` | Generate a Drizzle migration from schema changes |
+| `npm run db:migrate` | Apply migrations from `db/migrations/` |
+| `npm run db:seed` | Add or refresh fictional demo data; requires `DEMO_MODE=true` |
+| `npm run db:provision -- <email> <name> <faculty> <role> [studentId]` | Create or update a university account |
+| `npm test` | Run rule and validation tests |
+| `npm run test:db` | Run PostgreSQL integration tests |
+| `npm run test:browser` | Run browser workflow tests |
+| `npm run typecheck` | Generate Next.js route types and run TypeScript checks |
+| `npm run lint` | Run ESLint |
 
-- Build with `npm ci --include=dev && npm run build && npm run db:migrate && npm run db:seed`.
-- Start with `AUTH_URL="$RENDER_EXTERNAL_URL" npm start -- -H 0.0.0.0 -p "$PORT"`. Use `/healthz` for the HTTP health check.
-- The browser first asks for username `campuspulse` and the private deployment password. Then choose a role on `/login`. Anybody who passes the first prompt can use the demo admin account. Keep real student data out of this deployment.
+## Repository map
 
-The password protects pages, APIs and media. Only the health check is open. A Render demo without a password remains locked. PostgreSQL stores converted WebP images across restarts when no S3 bucket is configured.
-
-## Production deployment
-
-1. Use a separate, empty PostgreSQL database with `pg_trgm` available. Set `DEMO_MODE=false` and never seed that database. Use `.env.example` as the configuration reference. Set `AUTH_URL` to the public HTTPS origin, `AUTH_SECRET` to a new high-entropy secret, `UNIVERSITY_DOMAIN` to the exact email domain and `NEXT_PUBLIC_CAMPUS_TIMEZONE` to the campus IANA zone before building. Store timestamps in UTC.
-2. Set `DATABASE_URL` to a pooled connection and `DIRECT_URL` to a direct migration connection. Use PgBouncer transaction mode with prepared statements disabled in the app. Size `POOL_SIZE` per process so the total fits the pool budget. Run `npm ci`, `npm run db:migrate`, `npm run build` and `npm start`. Use a Node runtime with native Argon2 and Sharp support. Run migrations once per release. Generate schema changes with `npm run db:generate` and keep custom SQL for the GIN indexes, seat counter and ledger triggers.
-3. For campus OpenID Connect set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`. Register `https://your-host/api/auth/callback/university` at the provider. A verified university email maps to the matching user or creates a student. Password self-signup is demo-only. To provision or update a verified account, supply `PROVISION_PASSWORD` through a secret manager for that command, or leave it unset for SSO. The command updates the named role and preserves an existing password unless a replacement is provided.
-
-   ```sh
-   npm run db:provision -- staff@campus.edu "Morgan Lee" Engineering FACULTY_ADMIN
-   npm run db:provision -- lead@campus.edu "Kai Ray" "Student Union" ORGANIZER
-   npm run db:provision -- learner@campus.edu "Sam Lin" Science STUDENT ST12345
-   ```
-
-4. Use a private S3 or R2 bucket. Set `S3_BUCKET`, `S3_REGION`, optional `S3_ENDPOINT` and AWS SDK credentials. Allow browser PUT from the app origin with Content-Type. Grant the app read/write access for `covers/` and read/write/delete for `staging/`. Expire leftover staging objects. Uploads use short-lived signed URLs. The server verifies the bytes, MIME, size and pixel count and re-encodes to WebP. Without a bucket, mount a persistent shared `LOCAL_STORAGE_PATH` for deployed instances.
-5. Run behind a trusted proxy that enforces request limits, sets the canonical host and overwrites `TRUSTED_IP_HEADER` (for example `x-real-ip`). Configure the app to use that header only when clients cannot spoof it. Rate limits share PostgreSQL across instances. Use least-privilege runtime grants, TLS, database backups and application monitoring.
-
-## Data integrity
-
-An event row lock serializes seat changes. A unique registration pair, occupancy trigger and capacity check provide database enforcement. Cancellations promote the oldest waiting registration in the same transaction. Check-in requests persist idempotency keys, including no-ops. Progress reads verified registrations and signed ledger sums in one snapshot. The feed uses indexed substring search and keyset cursors with the event ID as a tie-breaker. Faculty admins handle reviews, reports, thresholds and student-hosted rosters. Verified organizers manage their own rosters.
-
+```text
+app/                 Next.js pages, layouts, and route handlers
+components/          Shared interface components
+db/                  Drizzle schema, migrations, and database scripts
+docs/                Architecture and project guide
+lib/                 Domain logic, validation, feed, media, and helpers
+public/              Static assets
+scripts/             Local demo bootstrap
+tests/               Unit, database integration, and browser tests
+```

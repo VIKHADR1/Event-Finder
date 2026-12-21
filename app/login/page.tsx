@@ -17,7 +17,12 @@ export default async function Login({
   return (
     <LoginForm
       domain={domain}
-      demo={process.env.DEMO_MODE === "true"}
+      signupEnabled={process.env.DEMO_MODE === "true"}
+      demo={
+        process.env.DEMO_MODE === "true" &&
+        process.env.NODE_ENV !== "production" &&
+        !process.env.DEMO_ACCESS_PASSWORD
+      }
       sso={sso}
       next={to}
       authError={!!error}

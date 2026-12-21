@@ -10,12 +10,14 @@ import { message, send } from "@/lib/client"
 export function LoginForm({
   domain,
   demo,
+  signupEnabled,
   sso,
   next,
   authError,
 }: {
   domain: string
   demo: boolean
+  signupEnabled: boolean
   sso: boolean
   next: string
   authError: boolean
@@ -28,8 +30,9 @@ export function LoginForm({
     setError("")
     try {
       const result = credentialsSchema.safeParse({ email, password })
-      if (!result.success || !studentDomain(result.data.email, domain))
-        throw new Error("Use a valid @" + domain + " address and password.")
+      if (!result.success) throw new Error("Enter a valid email and password.")
+      if (extra && !studentDomain(result.data.email, domain))
+        throw new Error("Use your @" + domain + " email.")
       if (extra)
         await send({
           action: "signup",
@@ -138,7 +141,7 @@ export function LoginForm({
               University SSO
             </button>
           )}
-          {demo && (
+          {signupEnabled && (
             <button
               type="button"
               className="accent-text"

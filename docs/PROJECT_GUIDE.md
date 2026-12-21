@@ -272,8 +272,10 @@ Use `.env.example` as the configuration reference. Important settings include:
 | `POOL_SIZE` | Maximum Postgres.js pool size per app process |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Enable university OIDC login when all are provided |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | Optional S3-compatible image storage configuration |
+| `COVER_STORAGE` | Set to `postgres` to persist processed cover images in PostgreSQL |
 | `LOCAL_STORAGE_PATH` | Optional persistent directory for local image storage |
 | `TRUSTED_IP_HEADER` | Optional proxy-supplied client IP header for IP-aware rate limits |
+| `DEMO_ACCESS_PASSWORD` | Optional HTTP Basic password for a hosted demo; required on Render when `DEMO_MODE=true` |
 
 ## 9. Database and test commands
 
@@ -294,12 +296,16 @@ The integration tests exercise database state transitions, competing RSVPs, wait
 
 ## 10. Production deployment outline
 
-1. Provision an empty PostgreSQL database with `pg_trgm` available. Configure production environment variables and never seed the production database.
-2. Install dependencies, run migrations once for the release, then build and start with `npm start`.
-3. Use a Node runtime supporting the native Argon2 and Sharp packages.
-4. Configure university OIDC if campus SSO is required; provision elevated organizer/admin roles through the database provisioning command.
-5. Configure private S3/R2 storage or persistent shared local storage. Set object-store permissions for the `covers/` and `staging/` prefixes.
-6. Run behind a trusted HTTPS proxy, use least-privilege database and storage credentials, and configure backups, monitoring, and request-size limits.
+CampusPulse is deployed as a Node.js web service on Render with PostgreSQL on Neon. For the concrete service settings and environment variable list, see the deployment instructions in `README.md`. The key operational requirements are:
+
+1. Use a separate Neon database for production. Set `DATABASE_URL` to Neon's pooled URL for app traffic and `DIRECT_URL` to its direct URL for migrations. The migration creates `pg_trgm` for search.
+2. Set `AUTH_URL` to the canonical Render HTTPS URL, generate a unique `AUTH_SECRET`, configure `UNIVERSITY_DOMAIN` and `NEXT_PUBLIC_CAMPUS_TIMEZONE`, and set `DEMO_MODE=false`.
+3. Use Node.js 22.18 or newer. On Render, run `npm ci && npm run build`, start with `npm start`, and set `/healthz` as the health check. Apply migrations once before serving the new schema; never seed production.
+4. Configure university OIDC for production sign-in and provision elevated organizer/admin roles through the database provisioning command.
+5. Render's local filesystem is ephemeral. Use `COVER_STORAGE=postgres`, S3-compatible storage, or a persistent storage volume for uploads.
+6. Keep database and provider credentials in Render's environment settings, and configure Neon backups, monitoring, and appropriately sized connection pools.
+
+For a protected demo instead of production, set `DEMO_MODE=true` and provide `DEMO_ACCESS_PASSWORD`. Render deliberately locks demo mode when that password is missing. Use a separate database and fictional records.
 
 ## 11. Source-of-truth references
 
