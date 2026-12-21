@@ -10,6 +10,6 @@ export default async function Home({
 }) {
   const filters = feedSchema.parse(await searchParams)
   const user = filters.saved ? await signedIn("/?saved=1") : await current()
-  const result = await feed(filters, user?.id)
-  return <Discovery filters={filters} {...result} loggedIn={Boolean(user)} />
+  const result = feed(filters, user?.id)
+  return <Discovery filters={filters} result={result} loggedIn={Boolean(user)} />
 }
