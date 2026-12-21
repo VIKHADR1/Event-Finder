@@ -2,6 +2,8 @@
 
 CampusPulse is a campus activity feed and attendance tracker built with [Next.js 16](https://nextjs.org/docs/app/getting-started/installation), React 19, Tailwind CSS 4, TypeScript, [Drizzle](https://orm.drizzle.team/docs/get-started-postgresql), PostgreSQL, Zod and [Auth.js](https://authjs.dev/getting-started/providers/credentials).
 
+See the [project guide](docs/PROJECT_GUIDE.md) for the application architecture, project structure, database design, workflows, security controls, and deployment details.
+
 ## Local demo
 
 Install Node.js 22.18+ and start Docker with Compose. From this directory run
