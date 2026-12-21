@@ -24,7 +24,7 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
   })
   url.pathname = "/" + name
   const origin = "http://localhost:3182"
-  const httpCredentials = { username: "campuspulse", password: randomUUID() }
+  const ownerPassword = randomUUID()
   const mediaDirectory = await mkdtemp(join(tmpdir(), "campuspulse-media-"))
   t.after(() => rm(mediaDirectory, { recursive: true, force: true }))
   const env: NodeJS.ProcessEnv = {
@@ -34,9 +34,9 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
     DIRECT_URL: url.href,
     AUTH_SECRET: randomUUID(),
     AUTH_URL: origin,
-    UNIVERSITY_DOMAIN: "campus.edu",
+    UNIVERSITY_DOMAIN: "mfu.ac.th",
     DEMO_MODE: "true",
-    DEMO_ACCESS_PASSWORD: httpCredentials.password,
+    DEMO_ACCESS_PASSWORD: ownerPassword,
     COVER_STORAGE: "postgres",
     S3_BUCKET: "",
     OIDC_ISSUER: "",
@@ -64,22 +64,32 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
         break
       await delay(300)
     }
-    for (const path of ["/", "/login", "/api/auth/session", "/api/actions", "/photos/club.jpg"]) {
+    for (const path of ["/", "/login", "/api/auth/session", "/photos/club.jpg"]) {
       const result = await fetch(origin + path)
-      assert.equal(result.status, 401, path)
+      assert.equal(result.status, 200, path)
     }
-    const wrong = await fetch(origin, {
-      headers: { Authorization: "Basic " + Buffer.from("campuspulse:incorrect").toString("base64") },
-    })
-    assert.equal(wrong.status, 401)
+    const visitor = await browser.newPage()
+    await visitor.goto(origin + "/login")
+    assert.equal(await visitor.locator(".demo").count(), 0)
+    await visitor.fill("[name=email]", "admin@campus.edu")
+    await visitor.fill("[name=password]", "CampusPulse!26")
+    await visitor.locator("form button.btn").first().click()
+    await visitor.getByText("Incorrect email or password.").waitFor()
+    await visitor.getByText("Create a student account").click()
+    await visitor.fill("[name=name]", "Student Tester")
+    await visitor.fill("[name=email]", "tester@mfu.ac.th")
+    await visitor.fill("[name=password]", randomUUID())
+    await visitor.getByRole("button", { name: "Create account", exact: true }).click()
+    await visitor.waitForURL("**/dashboard")
+    await visitor.goto(origin + "/admin")
+    assert(visitor.url().endsWith("/dashboard"))
     const login = async (account: string) => {
-      const page = await browser.newPage({ httpCredentials })
+      const page = await browser.newPage()
       page.setDefaultTimeout(12000)
       await page.goto(origin + "/login")
-      await page
-        .getByText(account + "@campus.edu")
-        .first()
-        .click()
+      await page.fill("[name=email]", account + "@campus.edu")
+      await page.fill("[name=password]", ownerPassword)
+      await page.locator("form button.btn").first().click()
       await page.waitForURL("**/dashboard")
       return page
     }
@@ -139,7 +149,7 @@ test("production browser workflows on isolated demo data", { timeout: 150000 }, 
     const newEvent = user1.url()
     const photo = await user1.locator(".hero img").getAttribute("src")
     assert(photo?.startsWith("/api/media/"))
-    assert.equal((await fetch(origin + photo)).status, 401)
+    assert.equal((await fetch(origin + photo)).status, 200)
     const uploaded = await user1.request.get(origin + photo)
     assert.equal(uploaded.headers()["content-type"], "image/webp")
     assert.equal((await uploaded.body()).toString("ascii", 8, 12), "WEBP")

@@ -10,7 +10,8 @@ import { users, type Member } from "@/db/schema"
 import { credentialsSchema, studentDomain } from "@/lib/validation"
 import { rateLimit, domain, clientIp } from "@/lib/limits"
 import { Problem } from "@/lib/domain"
-import { randomUUID } from "node:crypto"
+import { randomUUID, timingSafeEqual } from "node:crypto"
+import { isDemoEmail } from "@/lib/demo"
 
 class TooMany extends CredentialsSignin {
   code = "rate_limit"
@@ -21,8 +22,10 @@ const providers: Provider[] = [
     credentials: { email: { type: "email" }, password: { type: "password" } },
     async authorize(raw, request) {
       const parsed = credentialsSchema.safeParse(raw)
-      if (!parsed.success || !studentDomain(parsed.data.email, domain)) return null
+      if (!parsed.success) return null
       const { email, password } = parsed.data
+      const demo = isDemoEmail(email)
+      if (demo ? process.env.DEMO_MODE !== "true" : !studentDomain(email, domain)) return null
       const ip = clientIp(request.headers)
       try {
         await rateLimit("password-ip", ip, ip === "unknown" ? 300 : 50)
@@ -32,6 +35,19 @@ const providers: Provider[] = [
         throw error
       }
       const [u] = await db.select().from(users).where(eq(users.email, email))
+      // Never accept the published local seed password for a hosted demo identity.
+      if (demo && (process.env.NODE_ENV === "production" || process.env.DEMO_ACCESS_PASSWORD)) {
+        const expected = Buffer.from(process.env.DEMO_ACCESS_PASSWORD || "")
+        const given = Buffer.from(password)
+        if (
+          !u ||
+          expected.length < 16 ||
+          given.length !== expected.length ||
+          !timingSafeEqual(expected, given)
+        )
+          return null
+        return { id: u.id, email: u.email, name: u.name }
+      }
       dummy ??= hash(randomUUID())
       const ok = await verify(u?.passwordHash ?? (await dummy), password)
       return ok && u?.passwordHash ? { id: u.id, email: u.email, name: u.name } : null
@@ -60,7 +76,13 @@ export const { handlers, auth } = NextAuth({
     async signIn({ user, account, profile }) {
       if (account?.provider !== "university") return account?.provider === "credentials"
       const email = user.email?.toLowerCase()
-      if (!email || !studentDomain(email, domain) || profile?.email_verified !== true) return false
+      if (
+        !email ||
+        isDemoEmail(email) ||
+        !studentDomain(email, domain) ||
+        profile?.email_verified !== true
+      )
+        return false
       await db
         .insert(users)
         .values({ name: user.name?.slice(0, 80) || email.split("@")[0], email, faculty: "University" })
@@ -74,7 +96,14 @@ export const { handlers, auth } = NextAuth({
           .from(users)
           .where(eq(users.email, user.email.toLowerCase()))
         token.sub = row.id
+        if (isDemoEmail(user.email)) token.privateDemo = true
       }
+      if (
+        token.email &&
+        isDemoEmail(token.email) &&
+        (!token.privateDemo || process.env.DEMO_MODE !== "true")
+      )
+        return null
       return token
     },
     session({ session, token }) {
