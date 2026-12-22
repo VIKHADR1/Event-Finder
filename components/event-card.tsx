@@ -1,20 +1,25 @@
 "use client"
-import Link from "next/link"
+import { ServerLink as Link, ServerContext } from "./server-link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { Bookmark, Clock3, MapPin, Share2, Check, Users, Link2 } from "lucide-react"
 import { fmt, hours } from "@/lib/time"
 import { loginPath, send, message } from "@/lib/client"
 import type { EventRow } from "@/lib/feed"
 import { Avatar, Points } from "./ui"
 
-export function Save({ row, loggedIn }: { row: EventRow; loggedIn: boolean }) {
+export type CardRow = Omit<EventRow, "event"> & {
+  event: Omit<EventRow["event"], "creatorId" | "status">
+}
+export function Save({ row, loggedIn }: { row: CardRow; loggedIn: boolean }) {
   const router = useRouter()
+  const server = useContext(ServerContext)
   const [saved, setSaved] = useState(row.saved)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   async function toggle() {
+    if (server) return server.open("/login?next=" + encodeURIComponent("/events/" + row.event.id))
     if (!loggedIn) return router.push(loginPath())
     setBusy(true)
     setError("")
@@ -49,9 +54,10 @@ export function Save({ row, loggedIn }: { row: EventRow; loggedIn: boolean }) {
   )
 }
 export function Share({ id }: { id: string }) {
+  const server = useContext(ServerContext)
   const [state, setState] = useState("")
   async function share() {
-    const url = location.origin + "/events/" + id
+    const url = (server?.origin ?? location.origin) + "/events/" + id
     try {
       if (navigator.share) {
         await navigator.share({ url })
@@ -77,11 +83,12 @@ export function Admission({
   loggedIn,
   detail = false,
 }: {
-  row: EventRow
+  row: CardRow
   loggedIn: boolean
   detail?: boolean
 }) {
   const router = useRouter()
+  const server = useContext(ServerContext)
   const { event: e, registration, waiting, faces } = row
   const [status, setStatus] = useState(registration?.status || "CANCELLED")
   const [busy, setBusy] = useState(false)
@@ -112,6 +119,7 @@ export function Admission({
                 ? "Register"
                 : "I'm going"
   async function register() {
+    if (server) return server.open("/login?next=" + encodeURIComponent("/events/" + row.event.id))
     if (!loggedIn) return router.push(loginPath())
     if (
       joined &&
@@ -200,7 +208,7 @@ export function EventCard({
   loggedIn,
   priority,
 }: {
-  row: EventRow
+  row: CardRow
   loggedIn: boolean
   priority: boolean
 }) {

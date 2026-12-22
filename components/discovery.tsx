@@ -1,6 +1,6 @@
 "use client"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState, useEffect, useRef, useTransition } from "react"
+import { Suspense, use, useState, useEffect, useRef, useTransition } from "react"
 import Link from "next/link"
 import {
   ArrowDownWideNarrow,
@@ -18,18 +18,25 @@ import {
   CalendarSearch,
   ChevronRight,
 } from "lucide-react"
-import type { EventRow } from "@/lib/feed"
+import { Connection } from "./connection"
 import { faculties, type FeedFilters } from "@/lib/validation"
 import { Rays } from "./ui"
-import { EventCard } from "./event-card"
+import { EventCard, type CardRow } from "./event-card"
 
 const tabs = [
   ["", "All events", LayoutGrid],
   ["PARTICIPATION", "Participation", Award],
   ["ORGANIZER", "Organizer", Crown],
 ] as const
-type Props = { filters: FeedFilters; rows: EventRow[]; next: string | null; loggedIn: boolean }
-export function Discovery({ filters: f, rows, next, loggedIn }: Props) {
+type PageData = { rows: CardRow[]; next: string | null }
+type Props = {
+  notice?: React.ReactNode
+  hideEmpty?: boolean
+  filters: FeedFilters
+  result: Promise<PageData> | PageData
+  loggedIn: boolean
+}
+export function Discovery({ filters: f, result, loggedIn, notice, hideEmpty }: Props) {
   const params = useSearchParams()
   const router = useRouter()
   const [pending, transition] = useTransition()
@@ -250,49 +257,81 @@ export function Discovery({ filters: f, rows, next, loggedIn }: Props) {
               <ChevronDown size={15} />
             </div>
           </div>
-          <div className="cards">
-            {rows.map((row, i) => (
-              <EventCard key={row.event.id} row={row} loggedIn={loggedIn} priority={i < 2} />
-            ))}
-          </div>
-          {!rows.length && (
-            <div className="empty panel">
-              <CalendarSearch size={38} />
-              <h2>
-                {f.saved && !filterCount && !f.q && !f.category
-                  ? "No saved events yet"
-                  : "No matching events"}
-              </h2>
-              <p>
-                {f.saved
-                  ? "Bookmark events to keep them here."
-                  : "Try a different keyword or a wider date range."}
-              </p>
-              {f.saved ? (
-                <Link href="/" className="btn">
-                  Discover events
-                </Link>
-              ) : (
-                <button className="btn" onClick={() => update({}, true)}>
-                  Clear filters
-                </button>
-              )}
-            </div>
-          )}
-          <div className="pagination">
-            {f.cursor && (
-              <Link className="btn outline" href={url({})}>
-                First page
-              </Link>
-            )}
-            {next && (
-              <Link className="btn" href={url({ cursor: next })}>
-                Next events
-                <ChevronRight size={16} />
-              </Link>
-            )}
-          </div>
+          {notice}
+          <Suspense fallback={<Connection>Loading events…</Connection>}>
+            <Results
+              hideEmpty={hideEmpty}
+              filters={f}
+              result={result}
+              loggedIn={loggedIn}
+              filterCount={filterCount}
+              url={url}
+              reset={() => update({}, true)}
+            />
+          </Suspense>
         </section>
+      </div>
+    </>
+  )
+}
+
+function Results({
+  hideEmpty,
+  filters: f,
+  result,
+  loggedIn,
+  filterCount,
+  url,
+  reset,
+}: Props & {
+  filterCount: number
+  url: (changes: Record<string, string>) => string
+  reset: () => void
+}) {
+  const { rows, next } = "rows" in result ? result : use(result)
+  return (
+    <>
+      <div className="cards">
+        {rows.map((row, i) => (
+          <EventCard key={row.event.id} row={row} loggedIn={loggedIn} priority={i < 2} />
+        ))}
+      </div>
+      {!hideEmpty && !rows.length && (
+        <div className="empty panel">
+          <CalendarSearch size={38} />
+          <h2>
+            {f.saved && !filterCount && !f.q && !f.category
+              ? "No saved events yet"
+              : "No matching events"}
+          </h2>
+          <p>
+            {f.saved
+              ? "Bookmark events to keep them here."
+              : "Try a different keyword or a wider date range."}
+          </p>
+          {f.saved ? (
+            <Link href="/" className="btn">
+              Discover events
+            </Link>
+          ) : (
+            <button className="btn" onClick={() => reset()}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+      <div className="pagination">
+        {f.cursor && (
+          <Link className="btn outline" href={url({})}>
+            First page
+          </Link>
+        )}
+        {next && (
+          <Link className="btn" href={url({ cursor: next })}>
+            Next events
+            <ChevronRight size={16} />
+          </Link>
+        )}
       </div>
     </>
   )

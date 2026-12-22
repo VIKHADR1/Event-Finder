@@ -1460,3 +1460,20 @@ progress::-webkit-progress-value {
     align-items: flex-start;
   }
 }
+
+.connection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--soft);
+  font-weight: 600;
+}
+.connection svg {
+  color: var(--hot);
+  animation: campus-spin .9s linear infinite;
+}
+@keyframes campus-spin {
+  to { transform: rotate(360deg); }
+}

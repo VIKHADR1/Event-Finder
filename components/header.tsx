@@ -1,6 +1,6 @@
 "use client"
 import { usePathname, useSearchParams } from "next/navigation"
-import Link from "next/link"
+import { ServerLink as Link } from "./server-link"
 import { signOut } from "next-auth/react"
 import { useRef } from "react"
 import {
