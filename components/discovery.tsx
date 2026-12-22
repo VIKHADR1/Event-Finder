@@ -18,22 +18,25 @@ import {
   CalendarSearch,
   ChevronRight,
 } from "lucide-react"
-import type { EventRow } from "@/lib/feed"
+import { Connection } from "./connection"
 import { faculties, type FeedFilters } from "@/lib/validation"
 import { Rays } from "./ui"
-import { EventCard } from "./event-card"
+import { EventCard, type CardRow } from "./event-card"
 
 const tabs = [
   ["", "All events", LayoutGrid],
   ["PARTICIPATION", "Participation", Award],
   ["ORGANIZER", "Organizer", Crown],
 ] as const
+type PageData = { rows: CardRow[]; next: string | null }
 type Props = {
+  notice?: React.ReactNode
+  hideEmpty?: boolean
   filters: FeedFilters
-  result: Promise<{ rows: EventRow[]; next: string | null }>
+  result: Promise<PageData> | PageData
   loggedIn: boolean
 }
-export function Discovery({ filters: f, result, loggedIn }: Props) {
+export function Discovery({ filters: f, result, loggedIn, notice, hideEmpty }: Props) {
   const params = useSearchParams()
   const router = useRouter()
   const [pending, transition] = useTransition()
@@ -254,8 +257,10 @@ export function Discovery({ filters: f, result, loggedIn }: Props) {
               <ChevronDown size={15} />
             </div>
           </div>
-          <Suspense fallback={<p role="status">Loading events...</p>}>
+          {notice}
+          <Suspense fallback={<Connection>Loading events…</Connection>}>
             <Results
+              hideEmpty={hideEmpty}
               filters={f}
               result={result}
               loggedIn={loggedIn}
@@ -271,6 +276,7 @@ export function Discovery({ filters: f, result, loggedIn }: Props) {
 }
 
 function Results({
+  hideEmpty,
   filters: f,
   result,
   loggedIn,
@@ -282,7 +288,7 @@ function Results({
   url: (changes: Record<string, string>) => string
   reset: () => void
 }) {
-  const { rows, next } = use(result)
+  const { rows, next } = "rows" in result ? result : use(result)
   return (
     <>
       <div className="cards">
@@ -290,7 +296,7 @@ function Results({
           <EventCard key={row.event.id} row={row} loggedIn={loggedIn} priority={i < 2} />
         ))}
       </div>
-      {!rows.length && (
+      {!hideEmpty && !rows.length && (
         <div className="empty panel">
           <CalendarSearch size={38} />
           <h2>
